@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { colors } from '../../theme.js';
 import { supabase } from '../../../../shared/api/supabase.js';
 import { hashPin } from '../../../../shared/utils/pins.js';
-import { register } from '../../../../shared/api/auth.js';
 import useTeamStore from '../../../../shared/store/useTeamStore.js';
 import useAuthStore from '../../../../shared/store/useAuthStore.js';
 
@@ -47,7 +46,7 @@ export default function AddMemberModal({ open, onClose }) {
 
     setSubmitting(true);
     try {
-      // 1. Create the profile row
+      // 1. Create the profile row (coach is authenticated, RLS allows insert)
       const pinHash = hashPin(pin);
       const { data: profile, error: profileErr } = await supabase
         .from('profiles')
@@ -55,20 +54,16 @@ export default function AddMemberModal({ open, onClose }) {
           name: name.trim(),
           pin_hash: pinHash,
           role: 'member',
-          avatar_emoji: randomFrom(EMOJIS),
-          avatar_color: randomFrom(AVATAR_COLORS),
+          team_id: team.id,
+          emoji: randomFrom(EMOJIS),
+          color_idx: Math.floor(Math.random() * AVATAR_COLORS.length),
         })
         .select()
         .single();
       if (profileErr) throw profileErr;
 
-      // 2. Register auth account for this profile
-      await register(profile.id, pin);
-
-      // 3. Add to team
-      await addMember(team.id, profile.id);
-
-      // 4. Refresh team members in auth store
+      // 2. Auth account will be created on the member's first login
+      // 3. Refresh team members in auth store
       await loadTeam(team.id);
 
       handleClose();

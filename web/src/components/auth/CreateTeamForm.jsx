@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { colors } from '../../theme.js';
-import { supabase } from '../../../../shared/api/supabase.js';
 import { hashPin } from '../../../../shared/utils/pins.js';
-import { register } from '../../../../shared/api/auth.js';
+import { registerAndCreateProfile } from '../../../../shared/api/auth.js';
 import { createTeam } from '../../../../shared/api/teams.js';
 import useAuthStore from '../../../../shared/store/useAuthStore.js';
 
@@ -28,23 +27,27 @@ export default function CreateTeamForm() {
 
     setSubmitting(true);
     try {
-      // 1. Create the profile row first
+      // 1. Generate a profile ID client-side
+      const profileId = crypto.randomUUID();
       const pinHash = hashPin(pin);
-      const { data: profile, error: profileErr } = await supabase
-        .from('profiles')
-        .insert({ name: yourName.trim(), pin_hash: pinHash, role: 'coach' })
-        .select()
-        .single();
-      if (profileErr) throw profileErr;
 
-      // 2. Register auth account for this profile
-      await register(profile.id, pin);
+      // 2. Sign up + create profile in one call (auth first, then insert)
+      const { session, profile } = await registerAndCreateProfile(profileId, pin, {
+        name: yourName.trim(),
+        pin_hash: pinHash,
+        role: 'coach',
+        emoji: ['🏃','🏅','⚡','🔥','💪','🌟','🎯','🏆'][Math.floor(Math.random() * 8)],
+      });
 
-      // 3. Create the team (links profile to team automatically)
-      await createTeam(teamName.trim(), profile.id);
+      // 3. Create the team (we're authenticated now)
+      const team = await createTeam(teamName.trim(), profile.id);
 
-      // 4. Log in through the store
-      await login(profile.id, pin);
+      // 4. Update the store directly
+      useAuthStore.setState({
+        currentProfile: { ...profile, team_id: team.id },
+        team,
+        session,
+      });
 
       // Persist to localStorage
       localStorage.setItem('xcr_profile_id', profile.id);

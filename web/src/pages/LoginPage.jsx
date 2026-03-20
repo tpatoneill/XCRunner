@@ -53,14 +53,16 @@ export default function LoginPage() {
         if (cancelled) return;
 
         // No saved session — figure out whether any team exists
-        const { data: teams } = await supabase
+        // Use anon access; RLS may return empty if no team membership,
+        // so we treat empty result as "no team yet"
+        const { data: teams, error: teamsErr } = await supabase
           .from('teams')
           .select('id')
           .limit(1);
 
         if (cancelled) return;
 
-        if (!teams || teams.length === 0) {
+        if (teamsErr || !teams || teams.length === 0) {
           setView('create');
         } else {
           // Load members for the first (only) team
@@ -72,7 +74,12 @@ export default function LoginPage() {
             .order('name');
           if (!cancelled) {
             setMembers(membersList || []);
-            setView('pick');
+            // If no members visible (RLS), show create
+            if (!membersList || membersList.length === 0) {
+              setView('create');
+            } else {
+              setView('pick');
+            }
           }
         }
       } catch (err) {

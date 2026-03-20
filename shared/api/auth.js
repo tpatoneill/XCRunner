@@ -1,13 +1,14 @@
 import { supabase } from './supabase.js';
 import { verifyPin } from '../utils/pins.js';
 
+// Supabase Auth requires 6+ char passwords; pad our 4-digit PIN.
+const toPassword = (pin) => `xcr_${pin}_pin`;
+
 /**
  * Log in by selecting a profile and verifying its PIN.
- * Uses Supabase Auth with email/password under the hood —
- * the "email" is derived from the profile id and the "password" is the raw PIN.
  */
 export async function login(profileId, pin) {
-  // 1. Fetch the profile to verify the PIN hash
+  // 1. Fetch the profile to verify the PIN hash (use anon read or post-auth)
   const { data: profile, error: profileErr } = await supabase
     .from('profiles')
     .select('*')
@@ -20,31 +21,55 @@ export async function login(profileId, pin) {
   const valid = verifyPin(pin, profile.pin_hash);
   if (!valid) throw new Error('Invalid PIN');
 
-  // 2. Sign in via Supabase Auth (email derived from profile id)
+  // 2. Sign in via Supabase Auth
   const email = `${profileId}@xcrunner.local`;
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password: pin,
-  });
+  const password = toPassword(pin);
+  let { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
-  if (error) throw error;
+  // If no auth account exists yet (member added by coach), create one now
+  if (error && error.message?.includes('Invalid login credentials')) {
+    const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { profile_id: profileId } },
+    });
+    if (signUpErr) throw signUpErr;
+    data = signUpData;
+  } else if (error) {
+    throw error;
+  }
 
   return { session: data.session, profile };
 }
 
 /**
- * Register a new auth account for a profile.
- * Called once when a profile is first created.
+ * Register a new auth account and create the profile row in one flow.
+ * Returns { session, profile }.
  */
-export async function register(profileId, pin) {
+export async function registerAndCreateProfile(profileId, pin, profileData) {
   const email = `${profileId}@xcrunner.local`;
-  const { data, error } = await supabase.auth.signUp({
+
+  // 1. Sign up — this authenticates us immediately (Supabase auto-confirms by default)
+  const { data: authData, error: signUpErr } = await supabase.auth.signUp({
     email,
-    password: pin,
+    password: toPassword(pin),
+    options: {
+      data: { profile_id: profileId },
+    },
   });
 
-  if (error) throw error;
-  return data;
+  if (signUpErr) throw signUpErr;
+
+  // 2. Now we're authenticated — insert the profile row
+  const { data: profile, error: profileErr } = await supabase
+    .from('profiles')
+    .insert({ id: profileId, ...profileData })
+    .select()
+    .single();
+
+  if (profileErr) throw profileErr;
+
+  return { session: authData.session, profile };
 }
 
 /**
