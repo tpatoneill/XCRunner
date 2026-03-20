@@ -15,6 +15,8 @@ export default function DayCell({
   editable,
   weekNum,
   onComplete,
+  onUncomplete,
+  onRemove,
   onDrop,
 }) {
   const [dragOver, setDragOver] = useState(null); // 'library' | 'cal' | null
@@ -116,41 +118,73 @@ export default function DayCell({
               width: 32,
               height: 3,
               borderRadius: 2,
-              background: TYPE_COLORS[workout.type] || colors.accent,
+              background: workout.color || TYPE_COLORS[workout.type] || colors.accent,
             }}
           />
           <span style={{ fontSize: 14, fontWeight: 600, color: colors.text, lineHeight: 1.3 }}>
             {workout.name}
           </span>
           <span style={{ fontSize: 12, color: colors.textMuted }}>
-            {workout.miles ? `${workout.miles} mi` : ''}
+            {workout.duration}{workout.distance ? ` · ${workout.distance} mi` : ''}
           </span>
-
-          {completed ? (
-            <span style={{ fontSize: 18, marginTop: 'auto' }} title="Completed">
-              &#x2705;
+          {workout.notes && (
+            <span style={{ fontSize: 11, color: colors.textMuted, fontStyle: 'italic', lineHeight: 1.3 }}>
+              {workout.notes}
             </span>
-          ) : editable ? (
-            <button
-              onClick={() => onComplete(dayOfWeek)}
-              style={{
-                marginTop: 'auto',
-                padding: '4px 10px',
-                borderRadius: 6,
-                border: `1px solid ${colors.success}`,
-                background: 'transparent',
-                color: colors.success,
-                fontSize: 11,
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'background 0.15s',
-              }}
-              onMouseEnter={(e) => { e.target.style.background = colors.successLight; }}
-              onMouseLeave={(e) => { e.target.style.background = 'transparent'; }}
-            >
-              Tap to complete
-            </button>
-          ) : null}
+          )}
+
+          {editable && (
+            <div style={{ marginTop: 'auto', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              {completed ? (
+                <button
+                  onClick={() => onUncomplete(dayOfWeek)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: `1px solid ${colors.textMuted}`,
+                    background: 'transparent',
+                    color: colors.textMuted,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Undo complete
+                </button>
+              ) : (
+                <button
+                  onClick={() => onComplete(dayOfWeek)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: `1px solid ${colors.success}`,
+                    background: 'transparent',
+                    color: colors.success,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Complete
+                </button>
+              )}
+              <button
+                onClick={() => onRemove(dayOfWeek)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  border: `1px solid ${colors.danger}`,
+                  background: 'transparent',
+                  color: colors.danger,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <span style={{ fontSize: 13, color: colors.textMuted, marginTop: 8, fontStyle: 'italic' }}>

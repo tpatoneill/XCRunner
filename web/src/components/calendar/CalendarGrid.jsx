@@ -7,6 +7,8 @@ export default function CalendarGrid({
   weekNum,
   editable,
   onComplete,
+  onUncomplete,
+  onRemove,
   onDrop,
   loading,
 }) {
@@ -44,6 +46,8 @@ export default function CalendarGrid({
             editable={editable}
             weekNum={weekNum}
             onComplete={onComplete}
+            onUncomplete={onUncomplete}
+            onRemove={onRemove}
             onDrop={onDrop}
           />
         );

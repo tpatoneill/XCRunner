@@ -44,9 +44,9 @@ export async function completeWorkout(profileId, weekNum, dayOfWeek) {
 
 /**
  * Swap workout_ids AND completion states between two days in the same week.
+ * Handles cases where one or both days may not have assignments.
  */
 export async function swapDays(profileId, weekNum, dow1, dow2) {
-  // Fetch both assignments
   const { data: rows, error: fetchErr } = await supabase
     .from('calendar_assignments')
     .select('*')
@@ -56,35 +56,79 @@ export async function swapDays(profileId, weekNum, dow1, dow2) {
 
   if (fetchErr) throw fetchErr;
 
-  const a = rows.find((r) => r.day_of_week === dow1);
-  const b = rows.find((r) => r.day_of_week === dow2);
+  const a = rows?.find((r) => r.day_of_week === dow1) || null;
+  const b = rows?.find((r) => r.day_of_week === dow2) || null;
 
-  if (!a || !b) throw new Error('Both days must have assignments to swap');
+  // Nothing to swap
+  if (!a && !b) return;
 
-  // Swap workout_id and completion state
-  const updates = [
-    supabase
-      .from('calendar_assignments')
-      .update({
-        workout_id: b.workout_id,
-        completed: b.completed,
-        completed_at: b.completed_at,
-      })
-      .eq('id', a.id),
-    supabase
-      .from('calendar_assignments')
-      .update({
-        workout_id: a.workout_id,
-        completed: a.completed,
-        completed_at: a.completed_at,
-      })
-      .eq('id', b.id),
-  ];
+  const ops = [];
 
-  const results = await Promise.all(updates);
+  if (a && b) {
+    // Both exist — swap their workout_id and completion state
+    ops.push(
+      supabase.from('calendar_assignments').update({
+        workout_id: b.workout_id, completed: b.completed, completed_at: b.completed_at,
+      }).eq('id', a.id),
+      supabase.from('calendar_assignments').update({
+        workout_id: a.workout_id, completed: a.completed, completed_at: a.completed_at,
+      }).eq('id', b.id),
+    );
+  } else if (a && !b) {
+    // Only dow1 has an assignment — move it to dow2
+    ops.push(
+      supabase.from('calendar_assignments').upsert({
+        profile_id: profileId, week_num: weekNum, day_of_week: dow2,
+        workout_id: a.workout_id, completed: a.completed, completed_at: a.completed_at,
+      }, { onConflict: 'profile_id,week_num,day_of_week' }),
+      supabase.from('calendar_assignments').delete().eq('id', a.id),
+    );
+  } else if (!a && b) {
+    // Only dow2 has an assignment — move it to dow1
+    ops.push(
+      supabase.from('calendar_assignments').upsert({
+        profile_id: profileId, week_num: weekNum, day_of_week: dow1,
+        workout_id: b.workout_id, completed: b.completed, completed_at: b.completed_at,
+      }, { onConflict: 'profile_id,week_num,day_of_week' }),
+      supabase.from('calendar_assignments').delete().eq('id', b.id),
+    );
+  }
+
+  const results = await Promise.all(ops);
   for (const { error } of results) {
     if (error) throw error;
   }
+}
+
+/**
+ * Remove a workout assignment from a specific day.
+ */
+export async function removeAssignment(profileId, weekNum, dayOfWeek) {
+  const { error } = await supabase
+    .from('calendar_assignments')
+    .delete()
+    .eq('profile_id', profileId)
+    .eq('week_num', weekNum)
+    .eq('day_of_week', dayOfWeek);
+
+  if (error) throw error;
+}
+
+/**
+ * Uncomplete a workout (set completed back to false).
+ */
+export async function uncompleteWorkout(profileId, weekNum, dayOfWeek) {
+  const { data, error } = await supabase
+    .from('calendar_assignments')
+    .update({ completed: false, completed_at: null })
+    .eq('profile_id', profileId)
+    .eq('week_num', weekNum)
+    .eq('day_of_week', dayOfWeek)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
 }
 
 /**

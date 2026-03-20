@@ -31,6 +31,8 @@ function CalendarPageInner() {
   const completeWorkout = useCalendarStore((s) => s.completeWorkout);
   const swapDays = useCalendarStore((s) => s.swapDays);
   const resetWeek = useCalendarStore((s) => s.resetWeek);
+  const removeAssignment = useCalendarStore((s) => s.removeAssignment);
+  const uncompleteWorkout = useCalendarStore((s) => s.uncompleteWorkout);
   const generateWeekAction = useCalendarStore((s) => s.generateWeek);
 
   const showToast = useToast();
@@ -97,6 +99,34 @@ function CalendarPageInner() {
       }
     },
     [viewingId, selectedWeek, assignWorkout, swapDays, showToast]
+  );
+
+  // Handle removing a workout from a day
+  const handleRemove = useCallback(
+    async (dayOfWeek) => {
+      if (!viewingId) return;
+      try {
+        await removeAssignment(viewingId, selectedWeek, dayOfWeek);
+        showToast('Workout removed', 'info');
+      } catch (err) {
+        showToast('Failed to remove workout', 'error');
+      }
+    },
+    [viewingId, selectedWeek, removeAssignment, showToast]
+  );
+
+  // Handle uncompleting a workout
+  const handleUncomplete = useCallback(
+    async (dayOfWeek) => {
+      if (!viewingId) return;
+      try {
+        await uncompleteWorkout(viewingId, selectedWeek, dayOfWeek);
+        showToast('Workout marked incomplete', 'info');
+      } catch (err) {
+        showToast('Failed to update workout', 'error');
+      }
+    },
+    [viewingId, selectedWeek, uncompleteWorkout, showToast]
   );
 
   // Handle week generation
@@ -227,6 +257,8 @@ function CalendarPageInner() {
         weekNum={selectedWeek}
         editable={editable}
         onComplete={handleComplete}
+        onUncomplete={handleUncomplete}
+        onRemove={handleRemove}
         onDrop={handleDrop}
         loading={loading}
       />

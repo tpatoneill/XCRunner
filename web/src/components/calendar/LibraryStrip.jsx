@@ -45,10 +45,10 @@ export default function LibraryStrip({ editable }) {
             draggable
             onDragStart={(e) => handleDragStart(e, w)}
             style={{
-              minWidth: 140,
+              minWidth: 170,
               background: colors.surface,
               border: `1px solid ${colors.border}`,
-              borderTop: `3px solid ${TYPE_COLORS[w.type] || colors.accent}`,
+              borderTop: `3px solid ${w.color || TYPE_COLORS[w.type] || colors.accent}`,
               borderRadius: 8,
               padding: '10px 12px',
               cursor: 'grab',
@@ -58,11 +58,14 @@ export default function LibraryStrip({ editable }) {
             onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)'; }}
             onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
           >
-            <div style={{ fontSize: 13, fontWeight: 600, color: colors.text, marginBottom: 4 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: colors.text, marginBottom: 2 }}>
               {w.name}
             </div>
-            <div style={{ fontSize: 11, color: colors.textMuted }}>
-              {w.miles ? `${w.miles} mi` : 'No distance'}
+            <div style={{ fontSize: 12, color: colors.textMuted, marginBottom: 2 }}>
+              {w.duration}{w.distance ? ` · ${w.distance} mile${w.distance !== 1 ? 's' : ''}` : ''}
+            </div>
+            <div style={{ fontSize: 11, color: colors.textMuted, fontStyle: 'italic' }}>
+              {w.notes || w.pace || ''}
             </div>
           </div>
         ))}

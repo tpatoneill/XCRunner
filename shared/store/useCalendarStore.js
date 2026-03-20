@@ -79,47 +79,59 @@ const useCalendarStore = create((set, get) => ({
     await get().loadWeek(profileId, weekNum);
   },
 
+  removeAssignment: async (profileId, weekNum, dayOfWeek) => {
+    await calendarApi.removeAssignment(profileId, weekNum, dayOfWeek);
+    await get().loadWeek(profileId, weekNum);
+  },
+
+  uncompleteWorkout: async (profileId, weekNum, dayOfWeek) => {
+    await calendarApi.uncompleteWorkout(profileId, weekNum, dayOfWeek);
+    await get().loadWeek(profileId, weekNum);
+  },
+
   /**
-   * Auto-generate a full week of workouts from the tier-based generator
-   * and assign them to the calendar.
+   * Auto-generate a full week using built-in workouts from the database.
+   * Finds workouts matching the week's training plan structure:
+   * Mon=base, Tue=tempo, Wed=base, Thu=tempo, Fri=base, Sat=long, Sun=rest
    */
   generateWeek: async (profileId, weekNum, tierId) => {
-    const { days } = generateWeekUtil(tierId);
+    const { supabase } = await import('../api/supabase.js');
 
-    // For each day, create or find a workout and assign it.
-    // We assume workouts matching the generated specs already exist,
-    // or we create ad-hoc assignments with inline workout creation.
-    for (const day of days) {
-      if (day.type === 'rest') continue;
+    // Fetch all built-in workouts
+    const { data: builtins, error: fetchErr } = await supabase
+      .from('workouts')
+      .select('*')
+      .eq('is_builtin', true);
 
-      // Look for an existing workout or create one on the fly
-      const { supabase } = await import('../api/supabase.js');
+    if (fetchErr) throw fetchErr;
 
-      // Try to find a matching workout
-      const { data: existing } = await supabase
-        .from('workouts')
-        .select('id')
-        .eq('type', day.type)
-        .eq('miles', day.miles)
-        .limit(1)
-        .single();
+    // Day structure: Mon=base, Tue=tempo, Wed=base, Thu=tempo, Fri=base, Sat=long, Sun=rest
+    const dayTypes = ['base', 'tempo', 'base', 'tempo', 'base', 'long', 'rest'];
 
-      let workoutId;
-      if (existing) {
-        workoutId = existing.id;
-      } else {
-        // Create a new workout entry
-        const name = `${day.type.charAt(0).toUpperCase() + day.type.slice(1)} ${day.miles}mi`;
-        const { data: created, error } = await supabase
-          .from('workouts')
-          .insert({ name, type: day.type, miles: day.miles })
-          .select()
-          .single();
-        if (error) throw error;
-        workoutId = created.id;
-      }
+    // Find best matching workout for each type (pick one that matches the type)
+    const byType = {};
+    for (const w of builtins) {
+      if (!byType[w.type]) byType[w.type] = [];
+      byType[w.type].push(w);
+    }
 
-      await calendarApi.assignWorkout(profileId, weekNum, day.dayOfWeek, workoutId);
+    // Check existing assignments to skip completed days
+    const existing = await calendarApi.getWeekAssignments(profileId, weekNum);
+    const completedDays = new Set(
+      existing.filter((a) => a.completed).map((a) => a.day_of_week)
+    );
+
+    for (let i = 0; i < 7; i++) {
+      const dow = i + 1;
+      if (completedDays.has(dow)) continue; // Skip completed days
+
+      const type = dayTypes[i];
+      const candidates = byType[type];
+      if (!candidates || candidates.length === 0) continue;
+
+      // Pick a random workout of this type
+      const workout = candidates[Math.floor(Math.random() * candidates.length)];
+      await calendarApi.assignWorkout(profileId, weekNum, dow, workout.id);
     }
 
     await get().loadWeek(profileId, weekNum);

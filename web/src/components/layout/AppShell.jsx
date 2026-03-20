@@ -4,7 +4,6 @@ import { colors } from '../../theme';
 
 const NAV_ITEMS = [
   { to: '/calendar', label: 'Calendar', icon: CalendarIcon },
-  { to: '/library',  label: 'Library',  icon: LibraryIcon },
   { to: '/team',     label: 'Team',     icon: TeamIcon },
   { to: '/chat',     label: 'Chat',     icon: ChatIcon },
 ];
