@@ -1,0 +1,11 @@
+{
+  "name": "xcrunner-shared",
+  "version": "1.0.0",
+  "description": "Shared API, stores, and utilities for XCRunner",
+  "main": "index.js",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "zustand": "^4.5.0",
+    "bcryptjs": "^2.4.3"
+  }
+}
